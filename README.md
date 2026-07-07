@@ -34,13 +34,15 @@ Core Python dependencies:
 - `scipy`
 - `cliffs-delta` (`import cliffs_delta`)
 
-## Usage
+## Quick Start
 
 ```bash
 python BayesPhase.py <input.vcf.gz> <input.bam> <output.vcf> \
-  --threads 8 \
-  --jointPhase
+  --threads 8
 ```
+
+
+## Usage
 
 Arguments:
 
