@@ -85,8 +85,7 @@ python BayesPhase.py \
   test_data/test_snp.gz.vcf.gz \
   test_data/test_reads.bam \
   test_data/test_output.vcf \
-  -t 4 \
-  --jointPhase
+  -t 2
 ```
 
 See `test_data/README.md` and `test_data/MANIFEST.tsv` for the example input manifest.
