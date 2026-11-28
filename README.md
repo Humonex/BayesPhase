@@ -54,6 +54,11 @@ Arguments:
 
 Methylation-only mode can be run by omitting `--jointPhase`.
 
+## Required BAM Pre-filtering
+
+samtools view -bF 2304 -o sample.primary.bam sample.alignments.bam
+samtools index sample.primary.bam
+
 ## Input Files
 
 The input VCF should be bgzip-compressed, tabix-indexed, and contain phased genotype information with phase-set (`PS`) annotations. The input BAM should be coordinate-sorted, indexed, and contain the read-level tags required by the workflow, including methylation tags and haplotype-related tags when available.
