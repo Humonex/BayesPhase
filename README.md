@@ -56,8 +56,10 @@ Methylation-only mode can be run by omitting `--jointPhase`.
 
 ## Required BAM Pre-filtering
 
-samtools view -bF 2304 -o sample.primary.bam sample.alignments.bam
+```bash
+samtools view -bF 2304 -o sample.primary.bam sample.alignments.bam \
 samtools index sample.primary.bam
+```
 
 ## Input Files
 
