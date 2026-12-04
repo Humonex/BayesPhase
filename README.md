@@ -36,6 +36,15 @@ Core Python dependencies:
 
 ## Quick Start
 
+### Choosing a phasing mode
+
+- **Human datasets, especially ONT R10.** We strongly recommend the default
+  methylation-only mode. It yields good phasing results and runs faster than
+  joint methylation and SNP phasing. Run BayesPhase without `--jointPhase`.
+- **Non-human diploid animal and plant datasets, including mouse datasets.**
+  We strongly recommend joint methylation and SNP phasing. Add `--jointPhase`
+  to enable this mode.
+  
 ```bash
 python BayesPhase.py <input.vcf.gz> <input.bam> <output.vcf> \
   --threads 8
