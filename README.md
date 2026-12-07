@@ -106,6 +106,33 @@ python BayesPhase.py \
 
 See `test_data/README.md` and `test_data/MANIFEST.tsv` for the example input manifest.
 
+### Plant 5mC Phasing
+
+Use `BayesPhase_plant.py` to refine phasing in diploid plant datasets
+using 5mC calls in CG, CHG, and CHH contexts. The script reads existing
+modification calls; it cannot recover non-CG calls from a CG-only BAM.
+
+Inputs:
+- A single-sample phased VCF with `PS` annotations, bgzip-compressed and
+  tabix-indexed.
+- A coordinate-sorted, indexed long-read BAM with `MM`/`ML` modification
+  tags and `HP`/`PS` tags on haplotagged reads.
+- The same reference FASTA used for alignment, with a `.fai` index.
+
+```bash
+samtools faidx plant.fa
+
+python BayesPhase_plant.py sample.phased.vcf.gz sample.primary.bam \
+  sample.plant.bayesphase.vcf \
+  --reference plant.fa --meth-contexts CG,CHG,CHH --jointPhase --threads 8
+```
+
+`--reference` enables plant mode. With a reference, the default is
+`CG,CHG,CHH`; use `--meth-contexts CG` for a CG-only comparison.
+`--jointPhase` is optional. Without `--reference`, the script uses
+legacy methylation handling. The plant script uses a fixed Cliff's
+delta filter of `|delta| > 0.23`.
+
 ## Output
 
 BayesPhase writes an output VCF containing updated phase-set assignments after block bridging. The output VCF can be compressed and indexed with standard HTSlib tools if downstream workflows require bgzip/tabix files.
