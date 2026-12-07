@@ -141,7 +141,7 @@ BayesPhase writes an output VCF containing updated phase-set assignments after b
 
 The experimental results associated with this project are archived on Zenodo:
 
-- [https://zenodo.org/records/21101932](https://zenodo.org/records/21101932)
+- (https://zenodo.org/records/24821156)
 
 ## Repository Layout
 
