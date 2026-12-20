@@ -474,7 +474,6 @@ class MethBridger(Bridger):
             else:
                 return False
             
-        # Keep the methylation-only path behaviorally identical to cliff_bayes.py.
         def bridge_methyl_only(self):
             meths0, meths1, unphased = self.collect_meths()
             meths3 = self.collect_middle_block_meths()
@@ -1815,13 +1814,25 @@ class MethBridger(Bridger):
         def test_switch_joint(self, meths, snps, valid_locs=None, meth_conf=0.3, snp_conf=0.3, min_sites=4):
             """Joint methylation+SNP switch test inside one phased block."""
             bf, blk = self.bf, self.blk
-            improvement = defaultdict(lambda: [0, 0, 0, 0])
+            # improvement = defaultdict(lambda: [0, 0, 0, 0])
+            changes = defaultdict(lambda: [0, 0, 0, 0])
+            candidates = set()
             snp_sites = {pos: (snp.ref, snp.alt) for pos, snp in snps.items()} if snps else {}
 
             block_alignment = bf.fetch(blk.chrom, blk.start(), blk.end(), multiple_iterators=True)
             for read in block_alignment:
                 hap = {}
-
+                if not read.has_tag("HP") or not read.has_tag("PS"):
+                    continue
+                
+                read_hp = read.get_tag("HP")
+                
+                if read_hp not in (1, 2):
+                    continue
+                
+                if read.get_tag("PS") != blk.ps:
+                    continue
+                  
                 for rloc, m in MethBridger.collect_meths_in_read(read):
                     if rloc in meths and meths[rloc].valid_phased() and (valid_locs is None or rloc in valid_locs):
                         ps, hp, d = meths[rloc].test_phased(m / 256)
@@ -1846,24 +1857,76 @@ class MethBridger(Bridger):
                     sum(1 for i in hap.values() if i == 1),
                     sum(1 for i in hap.values() if i == 2),
                 )
-                sorted_hap = sorted(hap.items())
-                left_c = [0, 0]
-                for p, v in sorted_hap[:-1]:
-                    if v == 1:
-                        left_c[0] += 1
-                    elif v == 2:
-                        left_c[1] += 1
+            #     sorted_hap = sorted(hap.items())
+            #     left_c = [0, 0]
+            #     for p, v in sorted_hap[:-1]:
+            #         if v == 1:
+            #             left_c[0] += 1
+            #         elif v == 2:
+            #             left_c[1] += 1
 
-                    right_c = [c[0] - left_c[0], c[1] - left_c[1]]
-                    if sum(left_c) < 2 or sum(right_c) < 2:
+            #         right_c = [c[0] - left_c[0], c[1] - left_c[1]]
+            #         if sum(left_c) < 2 or sum(right_c) < 2:
+            #             continue
+            #         # new_c = [left_c[0] + right_c[1], left_c[1] + right_c[0]]
+            #         # improvement[p][0] += min(new_c) - min(c)
+            #         # improvement[p][1] += sum(new_c)
+            #         # improvement[p][2] += sum(left_c)
+            #         # improvement[p][3] += sum(right_c)
+            #         if read_hp == 1:
+            #             n_diff = c[1]
+            #             n_diff_sw = left_c[1] + right_c[0]
+            #         else:
+            #             n_diff = c[0]
+            #             n_diff_sw = left_c[0] + right_c[1]
+                    
+            #         improvement[p][0] += n_diff_sw - n_diff
+            #         improvement[p][1] += sum(c)
+            #         improvement[p][2] += sum(left_c)
+            #         improvement[p][3] += sum(right_c)
+            # return improvement
+                ordered = sorted(hap.items())
+                k = len(ordered)
+
+                n_diff = c[1] if read_hp == 1 else c[0]
+                left_diff = 0
+
+                for left, (p, site_hp) in enumerate(ordered, 1):
+                    left_diff += site_hp != read_hp
+                    right = k - left
+
+                    if left < 2:
                         continue
-                    new_c = [left_c[0] + right_c[1], left_c[1] + right_c[0]]
-                    improvement[p][0] += min(new_c) - min(c)
-                    improvement[p][1] += sum(new_c)
-                    improvement[p][2] += sum(left_c)
-                    improvement[p][3] += sum(right_c)
-            return improvement
 
+                    if right < 2:
+                        break
+
+                    n_diff_sw = left_diff + (
+                        right - (n_diff - left_diff)
+                    )
+
+                    candidates.add(p)
+
+                    start = changes[p]
+                    stop = changes[ordered[left][0]]
+
+                    for i, value in enumerate(
+                        (n_diff_sw - n_diff, k, left, right)
+                    ):
+                        start[i] += value
+                        stop[i] -= value
+
+            improvement = {}
+            running = [0, 0, 0, 0]
+
+            for p in sorted(changes):
+                for i, value in enumerate(changes[p]):
+                    running[i] += value
+
+                if p in candidates:
+                    improvement[p] = running.copy()
+
+            return improvement
         def extract_consistent_meths(self, meths, links):
             #logger.info("extract_consistent_meths(Block)")
             def extract_top(links, cands, rate) :
@@ -1975,31 +2038,63 @@ class MethBridger(Bridger):
             #improvement = self.test_switch(meths, valid_locs)     
             return self.detect_switch(improvement)
         
+        # def detect_switch(self, improvement):
+        #     ranges = []
+        #     rr = []
+        #     for p, c in sorted(improvement.items()):
+        #         imp = c[0]/c[1] if c[1] > 0 else 0
+        #         if imp < 0:
+        #             rr.append((p, c)) 
+        #         else:
+        #             if len(rr) > 0:
+        #                 ranges.append(rr)
+        #                 rr = []
+
+        #     switchs = []            
+        #     for rr in ranges:
+        #         if len(rr) >= 3:
+        #             sorted_rr = sorted(rr, key = lambda x: -x[1][0])
+        #             for ir in sorted_rr:
+        #                 print(ir)
+        #                 print("ir")
+        #                 if ir[1][0] <= -10 and ir[1][0] / ir[1][1] <= -0.03:
+        #                     switchs.append(ir[0])
+        #                     break
+        #     print("detect_switch", switchs)
+        #     return switchs
         def detect_switch(self, improvement):
             ranges = []
             rr = []
+
             for p, c in sorted(improvement.items()):
-                imp = c[0]/c[1] if c[1] > 0 else 0
+                imp = c[0] / c[1] if c[1] > 0 else 0
+
                 if imp < 0:
-                    rr.append((p, c)) 
+                    rr.append((p, c))
                 else:
-                    if len(rr) > 0:
+                    if rr:
                         ranges.append(rr)
                         rr = []
 
-            switchs = []            
-            for rr in ranges:
-                if len(rr) >= 3:
-                    sorted_rr = sorted(rr, key = lambda x: -x[1][0])
-                    for ir in sorted_rr:
-                        print(ir)
-                        print("ir")
-                        if ir[1][0] <= -10 and ir[1][0] / ir[1][1] <= -0.03:
-                            switchs.append(ir[0])
-                            break
-            print("detect_switch", switchs)
-            return switchs
+            if rr:
+                ranges.append(rr)
 
+            switchs = []
+
+            for rr in ranges:
+                if len(rr) < 3:
+                    continue
+
+                reduction = -sum(c[0] for p, c in rr)
+
+                if reduction < 10:
+                    continue
+
+                best = min(rr, key=lambda x: x[1][0])
+
+                switchs.append(best[0])
+
+            return switchs
         def test_switch_fraction(self, meths, snps_beta, valid_locs=None, mismatch_threshold=0.50, beta_factor=0.25):
             """
             Fraction‑based mismatch method with stronger Beta effect (v5).
@@ -2093,7 +2188,13 @@ class MethBridger(Bridger):
                 improvement[pos_j][1] += weight
             return improvement
                     
-
+        def test_switch(self, meths, valid_locs=None):
+            return self.test_switch_joint(
+                meths,
+                {},
+                valid_locs=valid_locs
+            )
+          
         def test_switch(self, meths, valid_locs=None):
             #logger.info("test_switch(Block)")
             bf, blk = self.bf, self.blk
